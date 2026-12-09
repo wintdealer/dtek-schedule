@@ -392,4 +392,54 @@ async function sendNotification({
     saveLastMessage({ ...data.result, body })
 
     console.log("🟢 Notification sent.")
-  } catch (error) {
+  } catch (error) {console.error(❌ Sending notification failed: ${error.message}.)
+if (attempt < RETRIES_MAX_COUNT) {
+console.log("🌀 Try sending notification again...")
+await new Promise((resolve) => setTimeout(resolve, RETRIES_TIMEOUT))
+return await sendNotification({
+body,
+footer,
+todayData,
+tomorrowData,
+attempt: attempt + 1,
+})
+}
+throw Error(
+❌ Sending notification failed after ${RETRIES_MAX_COUNT} retries.
+)
+}
+}
+async function run() {
+const data = await getShutdownsData()
+const { today } = data
+const tomorrow = getNextDay({ data, day: today })
+const todayData = data.data?.[today]?.[GROUP]
+const tomorrowData = data.data?.[tomorrow]?.[GROUP]
+const todaySchedule = generateSchedule({ data: todayData })
+const tomorrowSchedule = generateSchedule({ data: tomorrowData })
+if (!todaySchedule && !tomorrowSchedule) {
+console.log("🔋 No schedule.")
+return
+}
+const todayText = generateScheduleText({
+title: DayTitle.TODAY,
+schedule: todaySchedule,
+})
+const tomorrowText = generateScheduleText({
+title: DayTitle.TOMORROW,
+schedule: tomorrowSchedule,
+})
+const message = generateMessage({
+sections: [todayText, tomorrowText],
+updatedAt: data.update,
+})
+await sendNotification({
+...message,
+todayData,
+tomorrowData,
+})
+}
+run().catch((error) => {
+console.error(error.message)
+process.exitCode = 1
+})
